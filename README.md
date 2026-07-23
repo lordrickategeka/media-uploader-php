@@ -1,0 +1,113 @@
+# media-uploader-php
+
+PHP client for the partner media-upload API — issues a presigned Cloudflare R2
+upload URL, PUTs your file straight to R2, then confirms it. You never handle R2
+credentials directly; only the API key/secret pair issued to your partner account.
+
+## Install
+
+Add this repo as a VCS source in your `composer.json`, then require it:
+
+```json
+{
+    "repositories": [
+        { "type": "vcs", "url": "<git-url-provided-to-you>" }
+    ]
+}
+```
+
+```bash
+composer require lordrickategeka/media-uploader-php
+```
+
+## Usage (plain PHP)
+
+```php
+use MediaUploader\MediaUploaderClient;
+use MediaUploader\MediaUploaderException;
+
+$client = new MediaUploaderClient(
+    baseUrl: 'https://your-server.example.com',
+    apiKey: 'your-api-key',
+    apiSecret: 'your-api-secret',
+);
+
+try {
+    $result = $client->uploadFile('/path/to/logo.png');
+    // $result = ['ok' => true, 'mediaId' => 42, 'publicUrl' => '...', 'sizeBytes' => 12345]
+    echo $result['publicUrl'];
+} catch (MediaUploaderException $e) {
+    // $e->errorCode() e.g. "upload_quota_exceeded", "file_too_large", "storage_quota_exceeded"
+    echo $e->getMessage();
+}
+```
+
+Only `image/png`, `image/jpeg`, `image/webp`, `image/gif` are accepted, up to 5MB
+per file — checked client-side first for fast feedback, enforced server-side
+regardless.
+
+### Lower-level methods
+
+```php
+$issued = $client->issueUploadUrl('image/png', filesize($path)); // presign only
+$client->confirmUpload($issued['mediaId']);                      // confirm only
+$client->listMedia();                                            // this partner's uploads
+$client->deleteMedia($mediaId);
+$client->deleteMediaBatch([$mediaId1, $mediaId2]);
+```
+
+`uploadFile()` is the convenience wrapper most integrations should use — it
+handles the presign → PUT → confirm round trip for you.
+
+## Usage (Laravel)
+
+The service provider auto-registers via Laravel's package discovery. Set these
+in `.env`:
+
+```
+MEDIA_UPLOADER_BASE_URL=https://your-server.example.com
+MEDIA_UPLOADER_API_KEY=your-api-key
+MEDIA_UPLOADER_API_SECRET=your-api-secret
+```
+
+Then resolve the client from the container anywhere:
+
+```php
+use MediaUploader\MediaUploaderClient;
+
+$client = app(MediaUploaderClient::class);
+$result = $client->uploadFile($request->file('logo')->getRealPath(), $request->file('logo')->getMimeType());
+```
+
+Optionally publish the config file to customize it further:
+
+```bash
+php artisan vendor:publish --tag=media-uploader-config
+```
+
+## Error codes
+
+`MediaUploaderException::errorCode()` returns one of:
+
+| Code | Meaning |
+|---|---|
+| `missing_api_credentials` / `invalid_api_credentials` | API key/secret missing or wrong |
+| `invalid_or_inactive_partner` / `partnership_expired` | Partner account not usable |
+| `unsupported_content_type` | File type isn't png/jpeg/webp/gif |
+| `file_too_large` | File exceeds the 5MB per-upload limit |
+| `upload_quota_exceeded` | Daily upload count limit hit |
+| `storage_quota_exceeded` | Total storage limit hit |
+| `r2_not_configured` | Server hasn't set up R2 yet (contact them) |
+| `media_not_found` | No such media item for this partner |
+| `object_not_found` | The PUT to R2 never actually completed |
+| `mediaIds_required` / `too_many_media_ids` | Bad bulk-delete request |
+| `internal_error` / `network_error` | Unexpected server or network failure |
+
+## Testing
+
+```bash
+composer install
+vendor/bin/phpunit
+```
+
+Tests run against a mocked HTTP handler — no real network or R2 access needed.
