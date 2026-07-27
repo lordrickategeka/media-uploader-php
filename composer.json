@@ -9,10 +9,12 @@
     },
     "require-dev": {
         "phpunit/phpunit": "^10.0",
-        "illuminate/support": "^10.0"
+        "illuminate/support": "^10.0",
+        "illuminate/database": "^10.0"
     },
     "suggest": {
-        "illuminate/support": "Required only if you use MediaUploader\\Laravel\\MediaUploaderServiceProvider outside a Laravel app."
+        "illuminate/support": "Required only if you use MediaUploader\\Laravel\\MediaUploaderServiceProvider outside a Laravel app.",
+        "illuminate/database": "Required for the bundled /media-uploader/settings page (Eloquent model + migration)."
     },
     "autoload": {
         "psr-4": {

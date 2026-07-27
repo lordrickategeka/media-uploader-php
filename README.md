@@ -85,6 +85,25 @@ Optionally publish the config file to customize it further:
 php artisan vendor:publish --tag=media-uploader-config
 ```
 
+### Settings page
+
+A bundled `/media-uploader/settings` page lets you manage the base URL/API
+key/secret through the browser instead of hand-editing `.env`. It's registered
+automatically — just run the migration once after installing/updating:
+
+```bash
+php artisan migrate
+```
+
+Values saved through the page are stored in the `media_uploader_settings`
+table (`api_secret` encrypted with your app's `APP_KEY`) and take priority
+over `.env` from then on. Until you save anything there, `.env` keeps working
+exactly as before — nothing breaks if you never touch the page.
+
+The route is wrapped in `config('media-uploader.middleware')` (default
+`['web', 'auth']`) — override it in the published config if your app needs a
+specific guard or role, e.g. `['web', 'auth', 'role:admin']`.
+
 ## Error codes
 
 `MediaUploaderException::errorCode()` returns one of:
