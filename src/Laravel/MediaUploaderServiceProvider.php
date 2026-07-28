@@ -7,6 +7,7 @@ namespace MediaUploader\Laravel;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use MediaUploader\MediaUploaderClient;
+use RuntimeException;
 
 /**
  * Optional Laravel wiring — only ever loaded when a Laravel app resolves it
@@ -22,11 +23,19 @@ class MediaUploaderServiceProvider extends ServiceProvider
         $this->app->singleton(MediaUploaderClient::class, function () {
             $setting = $this->currentSetting();
 
-            return new MediaUploaderClient(
-                $setting->base_url ?? config('media-uploader.base_url'),
-                $setting->api_key ?? config('media-uploader.api_key'),
-                $setting->api_secret ?? config('media-uploader.api_secret'),
-            );
+            $baseUrl = $setting->base_url ?? config('media-uploader.base_url');
+            $apiKey = $setting->api_key ?? config('media-uploader.api_key');
+            $apiSecret = $setting->api_secret ?? config('media-uploader.api_secret');
+
+            if (blank($baseUrl) || blank($apiKey) || blank($apiSecret)) {
+                throw new RuntimeException(
+                    'media-uploader-php is not configured yet. Either set '
+                        . 'MEDIA_UPLOADER_BASE_URL/MEDIA_UPLOADER_API_KEY/MEDIA_UPLOADER_API_SECRET in .env, '
+                        . 'or run `php artisan migrate` and save them at /media-uploader/settings.',
+                );
+            }
+
+            return new MediaUploaderClient($baseUrl, $apiKey, $apiSecret);
         });
     }
 

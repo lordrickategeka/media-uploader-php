@@ -16,6 +16,7 @@ class MediaUploaderException extends RuntimeException
         'partnership_expired' => 'This partner\'s access has expired.',
         'unsupported_content_type' => 'That file type is not supported (png, jpeg, webp, gif only).',
         'file_too_large' => 'File is too large (5MB max per upload).',
+        'invalid_folder' => 'That folder name is not valid (lowercase letters, numbers and hyphens only).',
         'mediaIds_required' => 'No media IDs were provided for the bulk delete.',
         'too_many_media_ids' => 'Too many media IDs in a single bulk delete request.',
         'upload_quota_exceeded' => 'This partner has hit their daily upload limit.',

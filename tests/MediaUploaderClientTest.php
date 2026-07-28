@@ -7,6 +7,7 @@ namespace MediaUploader\Tests;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
 use MediaUploader\MediaUploaderClient;
 use MediaUploader\MediaUploaderException;
@@ -88,5 +89,57 @@ class MediaUploaderClientTest extends TestCase
 
         $this->expectException(MediaUploaderException::class);
         $client->uploadFile($this->tmpFile, 'application/pdf');
+    }
+
+    public function testUploadFileForwardsFolderInThePresignRequest(): void
+    {
+        $mock = new MockHandler([
+            new Response(201, [], json_encode([
+                'mediaId' => 42,
+                'uploadUrl' => 'https://r2.example.test/presigned-put',
+                'method' => 'PUT',
+                'requiredHeaders' => ['Content-Type' => 'image/png'],
+                'objectKey' => '7/poster-images/abc.png',
+                'folder' => 'poster-images',
+                'publicUrl' => 'https://media.example.test/7/poster-images/abc.png',
+                'expiresIn' => 300,
+            ])),
+            new Response(200),
+            new Response(200, [], json_encode([
+                'ok' => true,
+                'mediaId' => 42,
+                'publicUrl' => 'https://media.example.test/7/poster-images/abc.png',
+                'sizeBytes' => 17,
+            ])),
+        ]);
+
+        $requestHistory = [];
+        $stack = HandlerStack::create($mock);
+        $stack->push(Middleware::history($requestHistory));
+        $httpClient = new Client(['handler' => $stack]);
+        $client = new MediaUploaderClient('https://example.test', 'key123', 'secret456', $httpClient);
+
+        $client->uploadFile($this->tmpFile, 'image/png', 'poster-images');
+
+        $presignBody = json_decode((string) $requestHistory[0]['request']->getBody(), true);
+        $this->assertSame('poster-images', $presignBody['folder']);
+    }
+
+    public function testIssueUploadUrlOmitsFolderByDefault(): void
+    {
+        $requestHistory = [];
+        $mock = new MockHandler([
+            new Response(201, [], json_encode(['mediaId' => 1, 'uploadUrl' => 'https://r2.example.test/x'])),
+        ]);
+        $stack = HandlerStack::create($mock);
+        $stack->push(Middleware::history($requestHistory));
+        $httpClient = new Client(['handler' => $stack]);
+        $client = new MediaUploaderClient('https://example.test', 'key123', 'secret456', $httpClient);
+
+        $client->issueUploadUrl('image/png', 1024);
+
+        $body = json_decode((string) $requestHistory[0]['request']->getBody(), true);
+        $this->assertArrayHasKey('folder', $body);
+        $this->assertNull($body['folder']);
     }
 }

@@ -34,10 +34,15 @@ class MediaUploaderClient
         $this->http = $httpClient ?? new Client();
     }
 
-    public function issueUploadUrl(string $contentType, int $fileSizeBytes): array
+    /**
+     * @param  ?string  $folder  Groups the upload by purpose (e.g. "poster-images",
+     *                           "banner-images") — becomes part of the R2 object key server-side.
+     *                           Omit it and the server defaults to "images".
+     */
+    public function issueUploadUrl(string $contentType, int $fileSizeBytes, ?string $folder = null): array
     {
         return $this->request('POST', '/api/partner-keys/media/upload-url', [
-            'json' => ['contentType' => $contentType, 'fileSizeBytes' => $fileSizeBytes],
+            'json' => ['contentType' => $contentType, 'fileSizeBytes' => $fileSizeBytes, 'folder' => $folder],
         ]);
     }
 
@@ -69,8 +74,10 @@ class MediaUploaderClient
      * Convenience wrapper: validates the file client-side (server enforces
      * the same limits regardless), issues a presigned URL, PUTs the file
      * straight to R2, then confirms it.
+     *
+     * @param  ?string  $folder  See issueUploadUrl() — omit for the default "images" folder.
      */
-    public function uploadFile(string $filePath, ?string $contentType = null): array
+    public function uploadFile(string $filePath, ?string $contentType = null, ?string $folder = null): array
     {
         if (!is_file($filePath) || !is_readable($filePath)) {
             throw new InvalidArgumentException("File not found or not readable: {$filePath}");
@@ -86,7 +93,7 @@ class MediaUploaderClient
             throw new MediaUploaderException('file_too_large', 400);
         }
 
-        $issued = $this->issueUploadUrl($contentType, $fileSizeBytes);
+        $issued = $this->issueUploadUrl($contentType, $fileSizeBytes, $folder);
 
         try {
             $this->http->request('PUT', $issued['uploadUrl'], [

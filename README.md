@@ -46,6 +46,20 @@ Only `image/png`, `image/jpeg`, `image/webp`, `image/gif` are accepted, up to 5M
 per file — checked client-side first for fast feedback, enforced server-side
 regardless.
 
+### Folders
+
+Group uploads by purpose with an optional `folder` argument — it becomes part of
+the R2 object key server-side:
+
+```php
+$client->uploadFile('/path/to/poster.png', folder: 'poster-images');
+$client->issueUploadUrl('image/png', filesize($path), folder: 'banner-images');
+```
+
+Must be a lowercase kebab-slug (`^[a-z0-9]+(-[a-z0-9]+)*$`), max 64 characters.
+Omit it and you get the default `"images"` folder, unchanged from before this
+existed.
+
 ### Lower-level methods
 
 ```php
@@ -114,6 +128,7 @@ specific guard or role, e.g. `['web', 'auth', 'role:admin']`.
 | `invalid_or_inactive_partner` / `partnership_expired` | Partner account not usable |
 | `unsupported_content_type` | File type isn't png/jpeg/webp/gif |
 | `file_too_large` | File exceeds the 5MB per-upload limit |
+| `invalid_folder` | `folder` isn't a valid lowercase kebab-slug, or exceeds 64 characters |
 | `upload_quota_exceeded` | Daily upload count limit hit |
 | `storage_quota_exceeded` | Total storage limit hit |
 | `r2_not_configured` | Server hasn't set up R2 yet (contact them) |
