@@ -1,6 +1,6 @@
 {
     "name": "lordrickategeka/media-uploader-php",
-    "description": "PHP client for the partner media-upload API (presigned Cloudflare R2 uploads).",
+    "description": "PHP client for the partner media-upload and video-upload API (presigned Cloudflare R2 image uploads, B2 multipart video uploads + HLS transcoding).",
     "type": "library",
     "license": "proprietary",
     "require": {
